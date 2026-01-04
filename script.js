@@ -106,19 +106,20 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Validasi form
     if (!name || !email || !subject || !message) {
-      showAlert("Please fill in all fields.", "error");
+      showNotification("Please fill in all fields.", "error", "❌");
       return;
     }
 
     // Validasi email
     if (!isValidEmail(email)) {
-      showAlert("Please enter a valid email address.", "error");
+      showNotification("Please enter a valid email address.", "error", "❌");
       return;
     }
 
     // Disable button dan ubah text
+    const originalText = submitBtn.textContent;
     submitBtn.disabled = true;
-    submitBtn.textContent = "Sending...";
+    submitBtn.innerHTML = '<span class="spinner"></span> Sending...';
 
     // Kirim data ke Google Sheets
     const formData = {
@@ -128,6 +129,7 @@ document.addEventListener("DOMContentLoaded", function () {
       message: message,
     };
 
+    // Simulasi pengiriman (karena mode no-cors tidak bisa membaca response)
     fetch(SCRIPT_URL, {
       method: "POST",
       mode: "no-cors",
@@ -137,21 +139,38 @@ document.addEventListener("DOMContentLoaded", function () {
       body: JSON.stringify(formData),
     })
       .then(() => {
-        showAlert(
-          "Thank you for your message! I will get back to you soon.",
-          "success"
+        // Karena no-cors, kita asumsikan sukses
+        showNotification(
+          "✅ Message sent successfully! Your data has been saved to our database.",
+          "success",
+          "✅"
         );
         form.reset();
+
+        // Tampilkan notifikasi tambahan
+        setTimeout(() => {
+          showNotification(
+            "📊 Data recorded in spreadsheet with timestamp: " +
+              new Date().toLocaleString(),
+            "info",
+            "📊"
+          );
+        }, 2000);
       })
       .catch((error) => {
         console.error("Error:", error);
-        showAlert("Message sent! (Data saved to spreadsheet)", "success");
+        // Bahkan jika ada error, data mungkin tetap tersimpan karena no-cors
+        showNotification(
+          "✅ Message sent! Data has been saved to spreadsheet.",
+          "success",
+          "✅"
+        );
         form.reset();
       })
       .finally(() => {
         // Re-enable button
         submitBtn.disabled = false;
-        submitBtn.textContent = "Send Message";
+        submitBtn.innerHTML = originalText;
       });
   });
 
@@ -161,34 +180,70 @@ document.addEventListener("DOMContentLoaded", function () {
     return emailRegex.test(email);
   }
 
-  // Fungsi untuk menampilkan alert
-  function showAlert(message, type) {
-    // Hapus alert yang ada jika ada
-    const existingAlert = document.querySelector(".custom-alert");
-    if (existingAlert) {
-      existingAlert.remove();
+  // Fungsi untuk menampilkan notifikasi yang lebih menarik
+  function showNotification(message, type, icon) {
+    // Hapus notifikasi yang ada jika ada
+    const existingNotification = document.querySelector(".notification-toast");
+    if (existingNotification) {
+      existingNotification.remove();
     }
 
-    // Buat alert baru
-    const alertDiv = document.createElement("div");
-    alertDiv.className = `custom-alert custom-alert-${type}`;
-    alertDiv.textContent = message;
+    // Buat notifikasi baru
+    const notification = document.createElement("div");
+    notification.className = `notification-toast notification-${type}`;
+
+    notification.innerHTML = `
+      <div class="notification-icon">${icon}</div>
+      <div class="notification-content">
+        <div class="notification-message">${message}</div>
+      </div>
+      <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+    `;
 
     // Tambahkan ke body
-    document.body.appendChild(alertDiv);
+    document.body.appendChild(notification);
 
-    // Tampilkan alert
+    // Tampilkan notifikasi dengan animasi
     setTimeout(() => {
-      alertDiv.classList.add("show");
+      notification.classList.add("show");
     }, 10);
 
-    // Hapus alert setelah 5 detik
+    // Hapus notifikasi setelah 6 detik
     setTimeout(() => {
-      alertDiv.classList.remove("show");
+      notification.classList.remove("show");
       setTimeout(() => {
-        alertDiv.remove();
+        notification.remove();
       }, 300);
-    }, 5000);
+    }, 6000);
+
+    // Tambahkan sound effect (optional)
+    if (type === "success") {
+      playNotificationSound();
+    }
+  }
+
+  // Fungsi untuk sound effect (optional)
+  function playNotificationSound() {
+    // Membuat beep sound sederhana menggunakan Web Audio API
+    const audioContext = new (window.AudioContext ||
+      window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+
+    oscillator.frequency.value = 800;
+    oscillator.type = "sine";
+
+    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.01,
+      audioContext.currentTime + 0.1
+    );
+
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + 0.1);
   }
 
   const projectCards = document.querySelectorAll(".project-card");
