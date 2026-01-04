@@ -212,6 +212,7 @@ section {
     margin-bottom: 1.5rem;
     color: var(--text-light);
     line-height: 1.8;
+    text-align: justify;
 }
 
 .about-details {
